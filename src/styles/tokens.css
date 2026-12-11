@@ -1,0 +1,25 @@
+:root {
+  /* Colour tokens (dark only) */
+  --bg: #0B0B0C;
+  --surface: #141416;
+  --surface-2: #1C1C1F;
+  --border: #2A2A2E;
+  --text: #F2F2F3;
+  --text-muted: #9A9AA2;
+  --accent: #C8372D;
+  --on-accent: #FFFFFF;
+  --on-light: #0B0B0C;
+
+  /* Spacing & shape */
+  --page-gutter: 16px;
+  --radius-control: 8px;
+  --radius-pill: 20px;
+  --radius-panel: 12px;
+  --radius-panel-lg: 16px;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --page-gutter: 48px;
+  }
+}
