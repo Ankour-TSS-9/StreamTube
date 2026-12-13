@@ -12,7 +12,7 @@ declare global {
   namespace JSX {
     interface IntrinsicElements {
       'elevenlabs-convai': React.DetailedHTMLProps<
-        React.HTMLAttributes<HTMLElement> & { 'agent-id': string },
+        React.HTMLAttributes<HTMLElement> & { 'agent-id': string; dismissible?: string },
         HTMLElement
       >;
     }
@@ -76,7 +76,7 @@ export function VoiceAssistantWidget() {
       >
         <X className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
-      <elevenlabs-convai agent-id={ELEVENLABS_AGENT_ID} />
+      <elevenlabs-convai agent-id={ELEVENLABS_AGENT_ID} dismissible="true" />
     </aside>
   );
 }
