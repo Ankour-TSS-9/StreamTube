@@ -23,7 +23,7 @@ export function AppShell({ children, user, onSignOut }: AppShellProps) {
       <OfflineBanner />
       <main
         id="main-content"
-        className="mx-auto w-full max-w-[1440px] px-4 pb-20 pt-6 md:px-12 md:pb-12 md:pt-8"
+        className="mx-auto w-full max-w-[1440px] px-4 pb-64 pt-6 md:px-12 md:pb-56 md:pt-8"
       >
         {children}
       </main>
