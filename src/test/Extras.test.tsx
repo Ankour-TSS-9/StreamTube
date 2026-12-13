@@ -69,6 +69,27 @@ describe('VoiceAssistantWidget', () => {
     });
     expect(screen.queryByLabelText('StreamTube Assistant')).not.toBeInTheDocument();
   });
+
+  it('shows a launcher after dismissal and restores the assistant when clicked', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<VoiceAssistantWidget />);
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Dismiss voice assistant' }));
+    expect(container.querySelector('elevenlabs-convai')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Show voice assistant' }));
+    expect(window.localStorage.getItem(VOICE_DISMISS_KEY)).toBeNull();
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    });
+    expect(container.querySelector('elevenlabs-convai')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show voice assistant' })).not.toBeInTheDocument();
+  });
 });
 
 describe('triggerWelcomeEmail', () => {

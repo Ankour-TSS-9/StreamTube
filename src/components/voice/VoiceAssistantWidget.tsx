@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { MessageCircle, X } from 'lucide-react';
 import {
   ELEVENLABS_AGENT_ID,
+  VOICE_DISMISS_KEY,
   ensureElevenLabsScript,
   persistVoiceDismissedFlag,
   readVoiceDismissedFlag,
@@ -53,14 +54,38 @@ export function VoiceAssistantWidget() {
     };
   }, [dismissed]);
 
-  if (dismissed || !ready) {
-    return null;
-  }
-
   const handleDismiss = () => {
     persistVoiceDismissedFlag();
     setDismissed(true);
   };
+
+  const handleRestore = () => {
+    try {
+      window.localStorage.removeItem(VOICE_DISMISS_KEY);
+    } catch {
+      // ignore storage restrictions
+    }
+    setDismissed(false);
+  };
+
+  // Dismissing shrinks the assistant to a small launcher instead of removing it for good.
+  if (dismissed) {
+    return (
+      <button
+        type="button"
+        onClick={handleRestore}
+        aria-label="Show voice assistant"
+        title="Show assistant"
+        className="fixed bottom-[72px] right-4 z-30 inline-flex h-12 w-12 items-center justify-center rounded-full border border-border bg-surface text-text shadow-lg transition-colors hover:border-text-muted md:bottom-6 md:right-6"
+      >
+        <MessageCircle className="h-5 w-5" aria-hidden="true" />
+      </button>
+    );
+  }
+
+  if (!ready) {
+    return null;
+  }
 
   return (
     <aside
