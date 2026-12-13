@@ -1,5 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { buildStorageObjectPath, extractStoragePathFromPublicUrl } from '../lib/media';
+import {
+  buildStorageObjectPath,
+  extractStoragePathFromPublicUrl,
+  resolveContentType,
+} from '../lib/media';
 import { SAMPLE_VIDEOS } from '../lib/sampleData';
 import { supabase } from '../lib/supabase';
 import type { Profile, VideoCategory, VideoWithChannel } from '../types/database';
@@ -307,7 +311,7 @@ export function useUpdateProfile() {
         const { error: uploadError } = await supabase.storage
           .from('avatars')
           .upload(avatarPath, input.avatarFile, {
-            contentType: input.avatarFile.type,
+            contentType: resolveContentType(input.avatarFile),
             upsert: false,
           });
 

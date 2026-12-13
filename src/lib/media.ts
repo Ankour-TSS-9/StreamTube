@@ -9,6 +9,27 @@ export function formatFileSize(bytes: number): string {
   return `${mb.toFixed(1)} MB`;
 }
 
+const EXTENSION_CONTENT_TYPES: Record<string, string> = {
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  mov: 'video/quicktime',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+};
+
+/**
+ * Content-Type to send with an upload. Browsers sometimes report an empty `file.type`
+ * (the validators allow that when the extension is fine), so fall back to the extension.
+ * Storage buckets restrict allowed MIME types, so "application/octet-stream" would be rejected.
+ */
+export function resolveContentType(file: Pick<File, 'type' | 'name'>): string {
+  if (file.type) return file.type;
+  const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+  return EXTENSION_CONTENT_TYPES[ext] ?? 'application/octet-stream';
+}
+
 export function buildStorageObjectPath(userId: string, filename: string): string {
   const randomPrefix =
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -183,7 +204,7 @@ export async function uploadFileWithProgress({
     xhr.open('POST', endpoint, true);
     xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
     xhr.setRequestHeader('apikey', publishableKey);
-    xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+    xhr.setRequestHeader('Content-Type', resolveContentType(file));
     xhr.setRequestHeader('x-upsert', 'false');
 
     xhr.upload.onprogress = (event) => {
