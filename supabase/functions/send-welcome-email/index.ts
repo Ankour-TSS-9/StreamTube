@@ -135,16 +135,21 @@ Deno.serve(async (req: Request) => {
     Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
   ).toISOString();
 
-  const { count: sentTodayCount, error: capErr } = await supabaseAdmin
-    .from('activity_events')
-    .select('id', { count: 'exact', head: true })
-    .eq('event_type', WELCOME_EVENT_TYPE)
-    .gte('created_at', utcDayStart);
+  // Count CLAIMS, not only sent rows: a claim exists from the moment a send starts until it
+  // fails (then it is deleted), so in-flight sends are counted too.
+  const countClaimsToday = () =>
+    supabaseAdmin
+      .from('activity_events')
+      .select('id', { count: 'exact', head: true })
+      .eq('event_type', CLAIM_EVENT_TYPE)
+      .gte('created_at', utcDayStart);
+
+  const { count: claimsTodayCount, error: capErr } = await countClaimsToday();
 
   if (capErr) {
     return jsonResponse({ sent: false, reason: 'cap_check_failed' }, 200);
   }
-  if ((sentTodayCount ?? 0) >= dailyCap) {
+  if ((claimsTodayCount ?? 0) >= dailyCap) {
     return jsonResponse({ sent: false, reason: 'daily_cap_reached' }, 200);
   }
 
@@ -165,6 +170,21 @@ Deno.serve(async (req: Request) => {
     }
     // Unexpected DB error — fail softly
     return jsonResponse({ sent: false, reason: 'claim_failed' }, 200);
+  }
+
+  // Re-check the cap now that our claim is counted. Concurrent signups each see the others'
+  // claims, so a burst can at worst over-reject, never over-send.
+  const { count: claimsAfterCount, error: recapErr } = await countClaimsToday();
+  if (recapErr || (claimsAfterCount ?? 0) > dailyCap) {
+    await supabaseAdmin
+      .from('activity_events')
+      .delete()
+      .eq('user_id', user.id)
+      .eq('event_type', CLAIM_EVENT_TYPE);
+    return jsonResponse(
+      { sent: false, reason: recapErr ? 'cap_check_failed' : 'daily_cap_reached' },
+      200,
+    );
   }
 
   // ── Fetch display name ────────────────────────────────────────────────────
@@ -202,6 +222,11 @@ Deno.serve(async (req: Request) => {
       port: 465,
       secure: true,
       auth: { user: gmailUser, pass: gmailAppPassword },
+      // Fail fast: a hung SMTP connection must reject (releasing the claim in the catch below)
+      // instead of waiting for nodemailer's multi-minute defaults.
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 20_000,
     });
 
     await transporter.sendMail({
@@ -213,11 +238,15 @@ Deno.serve(async (req: Request) => {
 
     // Record the permanent send. Ignore a 23505 here — it means the unique partial
     // index on welcome_email_sent fired, which is exactly the safety net we want.
-    await supabaseAdmin.from('activity_events').insert({
+    const { error: sentInsertErr } = await supabaseAdmin.from('activity_events').insert({
       user_id: user.id,
       event_type: WELCOME_EVENT_TYPE,
       detail: { provider: 'gmail_smtp' },
     });
+    if (sentInsertErr && (sentInsertErr as { code?: string }).code !== PG_UNIQUE_VIOLATION) {
+      // The email already went out, so still report success; surface the bookkeeping failure in logs.
+      console.error('welcome email sent but recording it failed:', sentInsertErr.message);
+    }
 
     return jsonResponse({ sent: true }, 200);
   } catch {
